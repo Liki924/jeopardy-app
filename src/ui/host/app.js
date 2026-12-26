@@ -1,6 +1,8 @@
-import { clearNotice } from '../lib/dom.js';
+import { clearNotice, showNotice } from '../lib/dom.js';
 import { showEditor } from './editor.js';
 import { showHome } from './home.js';
+import { showPlay } from './play.js';
+import { showSetup } from './setup.js';
 
 const root = document.createElement('div');
 root.id = 'app';
@@ -20,6 +22,13 @@ async function show(view, ...args) {
 const nav = {
   home: () => show(showHome),
   editor: (id) => show(showEditor, id),
+  setup: (id) => show(showSetup, id),
+  play: () => show(showPlay),
+  async resume(id) {
+    const { ok, message } = await window.api.play.resume(id);
+    if (ok) await nav.play();
+    else showNotice(message);
+  },
 };
 
 window.api.onBeforeClose(() => current?.flush?.());

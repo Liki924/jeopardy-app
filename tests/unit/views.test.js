@@ -79,6 +79,7 @@ test('eine Aufgabe mit Bild und Ton', () => {
   const tv = tvView(game, state);
   assert.equal(tv.category, 'Kategorie 00');
   assert.equal(tv.value, 300);
+  assert.deepEqual(tv.cell, { cat: 0, row: 2 });
   assert.equal(tv.text, 'Aufgabe 0-0-2');
   assert.equal(tv.image, 'app://media/spiel/b.png');
   assert.equal(tv.hasAudio, true);
@@ -120,6 +121,7 @@ test('Finale: Teilnehmer, Musik und Auflösung', () => {
   let state = run(game, fixedState(game), setScore(0, 300), setScore(2, 100), END_ROUND, NEXT_ROUND, END_ROUND, NEXT_ROUND);
   assert.deepEqual(tvView(game, state).finalists, ['Cem', 'Anna']);
   assert.ok(!JSON.stringify(tvView(game, state)).includes('Finalaufgabe'));
+  assert.ok(tvView(game, state).players.every((p) => !p.chooser), 'im Finale wählt niemand');
   state = run(game, state, SHOW);
   assert.equal(tvView(game, state).text, 'Finalaufgabe');
   assert.equal(hostView(game, state).music, 'app://media/spiel/m.mp3');

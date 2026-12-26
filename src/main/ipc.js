@@ -97,7 +97,7 @@ export function connect({ electron, store, tv, hostWindow }) {
     },
     async 'play.resume'(id) {
       const session = await store.loadSession(id);
-      if (!session) throw new Error('Dieser Spielstand lässt sich nicht mehr öffnen.');
+      if (!session) throw new Error('Dieser Spielstand lässt sich nicht mehr öffnen. Starte das Spiel neu.');
       await begin(id, session);
     },
     'play.dispatch': (action) => change((session) => session.dispatch(action)),

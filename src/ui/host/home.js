@@ -25,8 +25,13 @@ export async function showHome(root, nav) {
     if (await confirmDialog('Spiel löschen?', text, 'Endgültig löschen')) await games.remove(id);
   }
 
+  async function restart({ id, title }) {
+    const text = `Der unterbrochene Spielstand von „${title}“ wird ersetzt. Die Fragen bleiben.`;
+    if (await confirmDialog('Von vorn anfangen?', text, 'Neu starten')) await nav.setup(id);
+  }
+
   function row(entry) {
-    const { id, title, filled, total, broken } = entry;
+    const { id, title, filled, total, broken, hasSession } = entry;
     const deleteButton = button('Löschen', thenRefresh(() => remove(entry)));
     if (broken) {
       return h('li', {},
@@ -36,6 +41,9 @@ export async function showHome(root, nav) {
     return h('li', {},
       h('div', {}, h('h2', {}, title || 'Ohne Namen'), h('p', {}, `${filled} von ${total} ausgefüllt`)),
       h('div', { class: 'row-actions' },
+        hasSession
+          ? [button('Weiterspielen', () => nav.resume(id), { class: 'primary' }), button('Neu starten', () => restart(entry))]
+          : button('Spielen', () => nav.setup(id), { class: 'primary' }),
         button('Bearbeiten', () => nav.editor(id)),
         button('Kopieren', thenRefresh(() => games.copy(id))),
         button('Exportieren', () => attempt(() => games.export(id))),

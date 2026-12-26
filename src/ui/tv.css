@@ -4,6 +4,7 @@ body.tv > .tv-screen { height: 100%; }
 
 .tv-screen {
   container-type: size;
+  font-variant-numeric: lining-nums;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   overflow: hidden;
@@ -12,6 +13,9 @@ body.tv > .tv-screen { height: 100%; }
 }
 
 .tv-screen .fitted { display: block; width: 100%; line-height: 1.16; white-space: pre-line; }
+
+/* Ohne feste Spalte würde ein langer Text seinen Kasten verbreitern, statt kleiner zu werden. */
+.tv-screen [data-fit], .tv-players li, .tv-results li, .tv-column, .tv-stage { grid-template-columns: minmax(0, 1fr); }
 
 .tv-stage {
   display: grid;
@@ -40,3 +44,35 @@ body.tv > .tv-screen { height: 100%; }
 .tv-name { display: grid; align-items: center; width: 100%; height: 4.4cqh; text-align: center; font-weight: 600; }
 .tv-players strong { font: 400 5.6cqh/1.15 var(--values); }
 .tv-players .negative { color: #ff9d94; }
+
+.phase-board .tv-stage { padding: 0.6cqh 0.4cqw 0; background: black; }
+.tv-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5cqw; min-height: 0; }
+.tv-column { display: grid; grid-template-rows: minmax(0, 1.05fr) repeat(5, minmax(0, 1fr)); gap: 0.5cqw; min-height: 0; }
+.tv-tile { display: grid; place-items: center; min-width: 0; min-height: 0; background: var(--board); text-align: center; }
+.tv-tile strong { font: 400 min(10.5cqh, 6.4cqw)/1 var(--values); color: var(--gold); text-shadow: 0.05em 0.06em 0 rgb(0 0 0 / 65%); }
+.tv-board-category { border: 0.9cqh solid var(--board); font-family: var(--values); text-transform: uppercase; }
+
+.phase-roundEnd .tv-stage { grid-template-rows: minmax(0, 1fr); }
+.phase-wagerIntro .tv-stage { grid-template-rows: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); padding-block: 8cqh; }
+.phase-finaleCategory .tv-stage { grid-template-rows: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1fr); padding-block: 8cqh; }
+.tv-headline, .tv-line { display: grid; align-items: center; min-width: 0; min-height: 0; text-align: center; }
+.tv-headline { font-family: var(--values); color: var(--gold); text-shadow: 0.04em 0.05em 0 rgb(0 0 0 / 55%); }
+.tv-line { font-family: var(--clue); }
+
+.phase-finaleClue .tv-stage { grid-template-rows: 9cqh minmax(0, 1fr); gap: 2cqh; }
+.phase-finaleReveal .tv-stage { grid-template-rows: 9cqh minmax(0, 1fr) auto; gap: 2cqh; }
+.tv-results { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 14cqw); justify-content: center; gap: 0.5cqw; }
+.tv-results li { display: grid; justify-items: center; padding: 0.6cqh 0.5cqw; background: var(--night); }
+.tv-results strong { font: 400 5cqh/1.15 var(--values); }
+.tv-results .next { background: var(--gold); color: var(--ink); }
+.tv-results .negative, .tv-ranking .negative { color: #ff9d94; }
+
+.phase-ranking .tv-stage { grid-template-rows: minmax(0, 1fr) auto; gap: 2cqh; padding: 5cqh 8cqw; }
+.tv-ranking { display: grid; grid-auto-rows: minmax(0, 14cqh); align-content: center; gap: 1cqh; min-height: 0; }
+.tv-ranking li { display: grid; grid-template-columns: 8cqw minmax(0, 1fr) auto; align-items: center; gap: 2cqw; min-height: 0; border-bottom: 0.3cqh solid #3a50d6; }
+.tv-ranking li:last-child { border: 0; }
+.tv-ranking strong { font: 400 min(8cqh, 5cqw)/1.1 var(--values); }
+.tv-ranking .winner { color: var(--gold); }
+.tv-rank-name { display: grid; align-items: center; height: 100%; min-width: 0; min-height: 0; font-family: var(--clue); }
+.tv-final-answer { display: grid; grid-template-rows: 4cqh 12cqh; text-align: center; }
+.tv-final-answer p { font-size: 3cqh; color: var(--mist); }

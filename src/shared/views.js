@@ -31,11 +31,13 @@ const tvPhases = {
   }),
 
   wagerIntro: (game, state) => ({
+    cell: { cat: state.current.cat, row: state.current.row },
     category: categoryName(game, state.round, state.current.cat),
     playerName: state.players[state.current.player].name,
   }),
 
   clue: (game, state) => ({
+    cell: { cat: state.current.cat, row: state.current.row },
     category: categoryName(game, state.round, state.current.cat),
     value: state.current.stake ?? VALUES[state.round][state.current.row],
     ...task(game, currentClue(game, state)),
@@ -71,11 +73,13 @@ const tvPhases = {
   }),
 };
 
+const choosing = (state) => !state.finale && state.phase !== 'ranking';
+
 export function tvView(game, state) {
   return {
     phase: state.phase,
     round: state.round,
-    players: state.players.map(({ name, score }, i) => ({ name, score, chooser: i === state.chooser })),
+    players: state.players.map(({ name, score }, i) => ({ name, score, chooser: choosing(state) && i === state.chooser })),
     ...tvPhases[state.phase](game, state),
   };
 }

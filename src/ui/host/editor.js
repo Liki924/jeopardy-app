@@ -309,7 +309,8 @@ export async function showEditor(root, nav, gameId) {
         value: game.title,
         oninput: (event) => { game.title = event.target.value; changed(); },
       }),
-      unsaved),
+      unsaved,
+      button('Spielen', () => nav.setup(game.id), { class: 'primary' })),
     h('div', { class: 'editor-bar' }, tabs, settings, progressText),
     stage,
     card));

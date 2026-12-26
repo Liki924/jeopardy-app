@@ -152,3 +152,73 @@ dialog .actions { margin-top: 1.4rem; }
 
 .preview { width: 100%; aspect-ratio: 16 / 9; }
 .preview > div { height: 100%; }
+
+/* Vorbereitung */
+.setup { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 3rem; max-width: 66rem; height: 100%; margin: 0 auto; padding: 2.5rem 2rem; }
+.setup header { grid-column: 1 / -1; display: flex; align-items: center; gap: 1.2rem; }
+.setup h1 { font: 400 2.6rem/1.15 var(--values); color: var(--gold); overflow-wrap: anywhere; }
+.setup h2 { font-size: 1.3rem; }
+.setup form { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
+.player-fields { display: grid; gap: 0.6rem; width: 100%; }
+.player-fields li { display: flex; gap: 0.6rem; }
+.player-fields input { flex: 1; min-width: 0; font-size: 1.1rem; }
+.setup form .primary { margin-top: 0.8rem; padding: 0.8rem 1.4rem; font-size: 1.15rem; }
+.gaps { display: flex; flex-direction: column; align-items: flex-start; gap: 0.8rem; min-height: 0; }
+.gaps p { line-height: 1.5; color: var(--mist); }
+.gaps ul { width: 100%; overflow-y: auto; }
+.gaps li { padding: 0.4rem 0; border-top: 1px solid #33409e; }
+
+/* Spiel */
+.play {
+  display: grid;
+  height: 100%;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(21rem, 30vw, 28rem);
+  grid-template-areas: 'head head' 'hints hints' 'stage card' 'players card';
+  gap: 0.8rem 1.2rem;
+  padding: 1rem 1.2rem 1.2rem;
+}
+.play > header { grid-area: head; display: flex; align-items: center; gap: 0.7rem; }
+.play h1 { flex: 1; font-size: 1.25rem; overflow-wrap: anywhere; }
+.hints { grid-area: hints; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.6rem 0.9rem; border-radius: 6px; background: var(--gold); color: var(--ink); font-weight: 600; }
+.hints:empty { display: none; }
+.play-stage { grid-area: stage; min-height: 0; }
+.play .cue-card { grid-area: card; }
+
+.host-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 100%; padding: 4px; background: black; }
+.column-name { display: grid; place-items: center; min-height: 0; padding: 0.3rem; overflow: hidden; background: var(--board); text-align: center; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.host-board .cell { place-content: center; grid-template-rows: auto auto; justify-items: center; background: var(--board); text-align: center; }
+.host-board .cell strong { font-size: 2.1rem; color: var(--gold); }
+.host-board .cell:hover:not(:disabled) { background: var(--board-lit); }
+.host-board .cell:disabled { opacity: 1; background: #0d1a70; cursor: default; }
+
+.mirror { display: grid; place-items: center; height: 100%; container-type: size; }
+.mirror > div { width: min(100cqw, 177.8cqh); aspect-ratio: 16 / 9; }
+
+.host-players { grid-area: players; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; }
+.host-players li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 0.4rem; padding: 0.5rem 0.6rem; background: var(--board); border-bottom: 4px solid transparent; }
+.host-players li.chooser { border-color: var(--gold); }
+.host-players span { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.host-players strong { font: 400 1.5rem/1.2 var(--values); }
+.host-players .negative { color: #ff9d94; }
+.host-players button { padding: 0.25rem 0.5rem; font-size: 0.8rem; }
+
+.cue-card p { line-height: 1.5; }
+.cue-card h3 { margin-top: 0.3rem; font-size: 1.05rem; }
+.answer { display: grid; justify-items: start; gap: 0.35rem; }
+.answer p { font: 1.55rem/1.3 var(--clue); overflow-wrap: anywhere; white-space: pre-line; }
+.buzzers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.buzzer { padding: 0.75rem 0.5rem; background: #e3e6fa; color: var(--ink); overflow-wrap: anywhere; }
+.buzzer:hover:not(:disabled) { background: #cfd5f7; }
+.buzzer[aria-pressed='true'], .buzzer[aria-pressed='true']:hover:not(:disabled) { background: var(--board); color: white; }
+.primary-on-card { background: var(--board); color: white; padding: 0.75rem 1.2rem; }
+.primary-on-card:hover { background: var(--board-lit); }
+.right, .wrong { flex: 1; padding: 0.9rem 0.5rem; color: white; font-size: 1.1rem; }
+.right { background: var(--right); }
+.wrong { background: var(--wrong); }
+.cue-card > .actions.judge { margin-top: 0; padding-top: 0; }
+.stake { display: grid; gap: 0.7rem; }
+.stake-row { display: flex; gap: 0.5rem; }
+.stake-row input { flex: 1; min-width: 0; font-size: 1.4rem; }
+.score-field { display: grid; gap: 0.4rem; font-weight: 600; }
+.score-field input { font-size: 1.4rem; }
+.host-ranking { display: grid; gap: 0.4rem; font-size: 1.1rem; }

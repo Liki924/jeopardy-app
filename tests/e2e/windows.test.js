@@ -1,3 +1,4 @@
+import http from 'node:http';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -140,4 +141,15 @@ test('Exportieren und Importieren über den Dateidialog', async (t) => {
   assert.equal(await host.evaluate(() => window.api.games.import().catch((e) => e.message)), 'Das ist kein gültiges Jeopardy-Spiel.');
   await app.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }); });
   assert.equal(await host.evaluate(() => window.api.games.import()), null);
+});
+
+test('die App stellt keine Verbindungen her', async (t) => {
+  let requests = 0;
+  const server = http.createServer((_request, response) => { requests += 1; response.end('x'); });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  t.after(() => server.close());
+  const { app } = await withApp(t);
+  const result = await app.evaluate(({ net }, port) => net.fetch(`http://127.0.0.1:${port}/`).then(() => 'verbunden', () => 'getrennt'), server.address().port);
+  assert.equal(result, 'getrennt');
+  assert.equal(requests, 0);
 });

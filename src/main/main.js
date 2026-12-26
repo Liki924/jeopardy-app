@@ -59,7 +59,6 @@ function launch() {
   Menu.setApplicationMenu(null);
   const store = new GameStore(path.join(app.getPath('userData'), 'spiele'));
   protocol.handle('app', createHandler(store));
-  session.defaultSession.setSpellCheckerEnabled(false); // lädt sonst Wörterbücher aus dem Netz
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
 
   const hostWindow = createHostWindow();
@@ -84,6 +83,10 @@ process.on('uncaughtException', (error) => {
   dialog.showErrorBox('Jeopardy hat ein Problem', `${error.message}\n\nDeine Spiele sind gespeichert. Starte die App neu.`);
   app.exit(1);
 });
+
+// Die App braucht kein Netz. Chromium würde sonst von sich aus Wörterbücher und Updates abrufen.
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
+app.commandLine.appendSwitch('no-proxy-server');
 
 if (process.env.JEOPARDY_DATA_DIR) app.setPath('userData', process.env.JEOPARDY_DATA_DIR);
 

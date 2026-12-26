@@ -38,6 +38,7 @@ export class TvWindow {
     return {
       count: this.#displays.length,
       tvOpen: this.isOpen,
+      asWindow: this.isOpen && this.#displayId === null,
       choices: ids.map((id) => {
         const { label, size } = this.#displays.find((d) => d.id === id);
         return { id, label: `${label || 'Bildschirm'} (${size.width} × ${size.height})` };
