@@ -17,8 +17,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -27,6 +27,7 @@ jobs:
       - name: Spielregeln testen
         run: npm run test:unit
       - name: Oberfläche testen
+        timeout-minutes: 8
         run: npm run test:e2e
       - name: Jeopardy.exe bauen
         run: npm run build:win
@@ -45,7 +46,7 @@ jobs:
           if (-not (Test-Path $env:JEOPARDY_SMOKE)) { throw "Jeopardy.exe hat sich nach 90 Sekunden nicht gemeldet." }
           if ((Get-Content $env:JEOPARDY_SMOKE) -ne "ok") { throw "Der Selbsttest ist fehlgeschlagen." }
           "Gestartet nach $i Sekunden, Größe: $([math]::Round((Get-Item dist\Jeopardy.exe).Length / 1MB)) MB"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Jeopardy
           path: dist/Jeopardy.exe

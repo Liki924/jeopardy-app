@@ -4,8 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
-import { tempDir } from './helpers.js';
+import { root, tempDir } from './helpers.js';
 
 test('der Selbsttest meldet sich nach dem Laden und beendet das Programm', { timeout: 20_000 }, async (t) => {
   const dir = await tempDir(t);
@@ -14,7 +13,7 @@ test('der Selbsttest meldet sich nach dem Laden und beendet das Programm', { tim
   delete env.NODE_OPTIONS;
   const child = spawn(createRequire(import.meta.url)('electron'), [
     ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu'] : []),
-    fileURLToPath(new URL('../../', import.meta.url)),
+    root,
   ], { env, stdio: 'ignore' });
   t.after(() => child.kill());
   const code = await new Promise((resolve) => { child.on('exit', resolve); });

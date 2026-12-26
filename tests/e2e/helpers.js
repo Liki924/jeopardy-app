@@ -9,7 +9,8 @@ import { fullGame } from '../unit/builders.js';
 
 export { fullGame, at } from '../unit/builders.js';
 
-const root = fileURLToPath(new URL('../../', import.meta.url));
+// Ohne Schrägstrich am Ende, sonst liest Windows den Pfad in Anführungszeichen falsch.
+export const root = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 export const fixture = (name) => path.join(root, 'tests/fixtures', name);
 
 const LAPTOP = { id: 1, label: 'Laptop', bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
