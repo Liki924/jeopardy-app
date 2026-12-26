@@ -1,0 +1,27 @@
+:root {
+  --night: #070b3f;
+  --board: #1226aa;
+  --board-lit: #1a35cf;
+  --gold: #f5bd4c;
+  --mist: #c3caf4;
+  --card: #fdfdfb;
+  --ink: #10143a;
+  --right: #17804a;
+  --wrong: #c22f33;
+  --values: 'Anton', 'Arial Narrow', sans-serif;
+  --clue: 'Young Serif', Georgia, serif;
+  --ui: 'Archivo', 'Segoe UI', sans-serif;
+  font-family: var(--ui);
+  color: white;
+  background: var(--night);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

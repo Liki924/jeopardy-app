@@ -1,0 +1,42 @@
+/* Das Fernsehbild. Alle Maße hängen am Rahmen, damit die Vorschau genauso aussieht wie der Fernseher. */
+body.tv { overflow: hidden; cursor: none; }
+body.tv > .tv-screen { height: 100%; }
+
+.tv-screen {
+  container-type: size;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: black;
+  color: white;
+}
+
+.tv-screen .fitted { display: block; width: 100%; line-height: 1.16; white-space: pre-line; }
+
+.tv-stage {
+  display: grid;
+  min-height: 0;
+  padding: 3cqh 4cqw;
+  background: var(--board);
+}
+
+.phase-clue .tv-stage { grid-template-rows: 9cqh minmax(0, 1fr); gap: 2cqh; }
+.phase-solution .tv-stage { grid-template-rows: 9cqh minmax(0, 3fr) minmax(0, 2fr); gap: 2cqh; }
+
+.tv-heading { display: flex; align-items: center; justify-content: center; gap: 2cqw; min-width: 0; font-family: var(--values); }
+.tv-category { flex: 0 1 auto; width: max-content; max-width: 76cqw; height: 9cqh; display: grid; align-items: center; text-align: center; }
+.tv-heading strong { font-weight: 400; font-size: 5.5cqh; color: var(--gold); }
+
+.tv-task { display: grid; gap: 3cqw; min-height: 0; min-width: 0; }
+.tv-task.tv-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tv-task img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.tv-text, .tv-answer { display: grid; align-items: center; min-height: 0; min-width: 0; font-family: var(--clue); text-align: center; text-shadow: 0.05em 0.06em 0 rgb(0 0 0 / 55%); }
+.tv-answer { color: var(--gold); }
+.tv-note { display: grid; place-items: center; font-size: 40cqh; line-height: 1; color: var(--gold); }
+
+.tv-players { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5cqw; padding: 0.8cqh 0.5cqw; }
+.tv-players li { display: grid; justify-items: center; padding: 0.8cqh 0.6cqw; background: var(--night); border-bottom: 0.9cqh solid transparent; }
+.tv-players li.chooser { border-color: var(--gold); }
+.tv-name { display: grid; align-items: center; width: 100%; height: 4.4cqh; text-align: center; font-weight: 600; }
+.tv-players strong { font: 400 5.6cqh/1.15 var(--values); }
+.tv-players .negative { color: #ff9d94; }
