@@ -27,20 +27,25 @@ export class TvWindow {
 
   get #displays() { return this.#electron.screen.getAllDisplays(); }
 
-  get #choice() {
-    const { screen } = this.#electron;
-    return pickDisplay(this.#displays, screen.getDisplayMatching(this.#hostWindow.getBounds()).id);
+  get #hostDisplay() {
+    return this.#electron.screen.getDisplayMatching(this.#hostWindow.getBounds());
   }
+
+  get #choice() { return pickDisplay(this.#displays, this.#hostDisplay.id); }
 
   status() {
     const choice = this.#choice;
+    const displays = this.#displays;
     const ids = choice.ids ?? (choice.id === undefined ? [] : [choice.id]);
     return {
-      count: this.#displays.length,
+      count: displays.length,
       tvOpen: this.isOpen,
       asWindow: this.isOpen && this.#displayId === null,
+      boardOn: this.#displayId,
+      // Bei Laptop und Fernseher ist klar, wohin die Steuerung gehört.
+      hostOnTv: displays.length === 2 && displays.some((d) => d.internal) && !this.#hostDisplay.internal,
       choices: ids.map((id) => {
-        const { label, size } = this.#displays.find((d) => d.id === id);
+        const { label, size } = displays.find((d) => d.id === id);
         return { id, label: `${label || 'Bildschirm'} (${size.width} × ${size.height})` };
       }),
     };
@@ -88,10 +93,16 @@ export class TvWindow {
     this.#onChange();
   }
 
-  // Verschwindet der Fernseher, schiebt Windows sein Fenster auf den Laptop. Dort würde es
-  // die Steuerung verdecken, deshalb geht es zu.
+  /** Aufrufen, wenn das Steuerfenster verschoben wurde. */
+  hostMoved() { this.#displaysChanged(); }
+
+  // Im Vollbild würde das Brett die Steuerung verdecken, sobald beide auf demselben Bildschirm
+  // liegen. Das passiert auch, wenn der Fernseher verschwindet und Windows sein Fenster verschiebt.
   #displaysChanged() {
-    if (this.#displayId !== null && !this.#displays.some((d) => d.id === this.#displayId)) this.close();
+    const { id } = this.#hostDisplay;
+    const stranded = this.#displayId !== null
+      && (this.#displayId === id || !this.#displays.some((d) => d.id === this.#displayId));
+    if (stranded && !this.open()) this.close();
     this.#onChange();
   }
 }

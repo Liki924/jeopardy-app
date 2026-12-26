@@ -24,34 +24,48 @@ const windowOptions = (preloadName) => ({
 });
 
 const CLOSE_PATIENCE = 2000;
+const MOVE_SETTLES = 300;
 
 function createHostWindow() {
-  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  // Auf dem Laptop öffnen, auch wenn Windows den Fernseher als Hauptbildschirm führt.
+  const display = screen.getAllDisplays().find((d) => d.internal) ?? screen.getPrimaryDisplay();
+  const { x, y, width: maxWidth, height: maxHeight } = display.workArea;
+  const width = Math.min(1440, maxWidth);
+  const height = Math.min(900, maxHeight);
   return new BrowserWindow({
     ...windowOptions('host'),
     title: 'Jeopardy',
-    width: Math.min(1440, width),
-    height: Math.min(900, height),
+    x: x + Math.round((maxWidth - width) / 2),
+    y: y + Math.round((maxHeight - height) / 2),
+    width,
+    height,
     minWidth: 1024,
     minHeight: 640,
   });
 }
 
-/** Lässt die Oberfläche vor dem Schließen noch speichern, wartet aber nicht ewig. */
+/** Lässt die Oberfläche vor dem Schließen speichern oder nachfragen. Antwortet sie gar nicht, schließt es trotzdem. */
 function finishBeforeClose(hostWindow, connection) {
-  let done = false;
+  let asking = false;
+  let patience = null;
+
+  async function answer(mayClose) {
+    if (!asking) return;
+    asking = false;
+    clearTimeout(patience);
+    if (!mayClose) return;
+    await Promise.race([connection.settled(), new Promise((r) => { setTimeout(r, CLOSE_PATIENCE); })]);
+    connection.stop();
+    hostWindow.destroy();
+  }
+
+  ipcMain.on('close-pending', () => clearTimeout(patience));
+  ipcMain.on('close-answer', (_event, mayClose) => answer(mayClose));
   hostWindow.on('close', (event) => {
-    if (done) return;
     event.preventDefault();
-    const finish = async () => {
-      if (done) return;
-      done = true;
-      await Promise.race([connection.settled(), new Promise((r) => { setTimeout(r, CLOSE_PATIENCE); })]);
-      connection.stop();
-      hostWindow.destroy();
-    };
-    ipcMain.once('ready-to-close', finish);
-    setTimeout(finish, CLOSE_PATIENCE);
+    if (asking) return;
+    asking = true;
+    patience = setTimeout(answer, CLOSE_PATIENCE, true);
     hostWindow.webContents.send('before-close');
   });
 }
@@ -84,7 +98,11 @@ function launch() {
   });
   connection = connect({ electron, store, tv, hostWindow });
   finishBeforeClose(hostWindow, connection);
-  hostWindow.on('move', connection.sendDisplays);
+  let settling = null;
+  hostWindow.on('move', () => {
+    clearTimeout(settling);
+    settling = setTimeout(() => { if (!hostWindow.isDestroyed()) tv.hostMoved(); }, MOVE_SETTLES);
+  });
   app.on('second-instance', () => {
     if (hostWindow.isMinimized()) hostWindow.restore();
     hostWindow.focus();

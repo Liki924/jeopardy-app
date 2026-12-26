@@ -13,8 +13,8 @@ export { fullGame, at } from '../unit/builders.js';
 export const root = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 export const fixture = (name) => path.join(root, 'tests/fixtures', name);
 
-const LAPTOP = { id: 1, label: 'Laptop', bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
-const TV = { id: 2, label: 'Fernseher', bounds: { x: 1920, y: 0, width: 1920, height: 1080 } };
+export const LAPTOP = { id: 1, label: 'Laptop', bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
+export const TV = { id: 2, label: 'Fernseher', bounds: { x: 1920, y: 0, width: 1920, height: 1080 } };
 
 /** Tauscht im laufenden Programm aus, welche Bildschirme Windows meldet. */
 async function setDisplays(app, displays) {
@@ -23,7 +23,8 @@ async function setDisplays(app, displays) {
     const before = screen.getAllDisplays().length;
     screen.getAllDisplays = () => full;
     screen.getPrimaryDisplay = () => full[0];
-    screen.getDisplayMatching = () => full[0];
+    globalThis.hostDisplay ??= 1;
+    screen.getDisplayMatching = () => full.find((d) => d.id === globalThis.hostDisplay) ?? full[0];
     screen.emit(full.length < before ? 'display-removed' : 'display-added', {}, full.at(-1));
   }, displays);
 }
@@ -52,6 +53,12 @@ export async function launchApp({ dataDir, tv = true } = {}) {
     dataDir: ownDir,
     connectTv: () => setDisplays(app, [LAPTOP, TV]),
     unplugTv: () => setDisplays(app, [LAPTOP]),
+    setDisplays: (displays) => setDisplays(app, displays),
+    /** Tut so, als hätte jemand das Steuerfenster auf einen anderen Bildschirm gezogen. */
+    moveHostTo: (id) => app.evaluate(({ BrowserWindow }, display) => {
+      globalThis.hostDisplay = display;
+      BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('host.html')).emit('move');
+    }, id),
     async tv() {
       for (let i = 0; i < 100; i++) {
         const page = app.windows().find((w) => w.url().includes('tv.html'));

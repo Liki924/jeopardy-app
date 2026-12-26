@@ -41,6 +41,7 @@ export function connect({ electron, store, tv, hostWindow }) {
   }
 
   async function begin(id, session) {
+    stop();
     play = { id, session, saveFailed: false, awake: powerSaveBlocker.start('prevent-display-sleep') };
     if (!tv.isOpen) tv.open();
     sendPlay();
@@ -91,7 +92,8 @@ export function connect({ electron, store, tv, hostWindow }) {
       }
       return store.addMedia(id, filePaths[0]);
     },
-    async 'play.start'(id, names) {
+    async 'play.start'(id, names, replace = false) {
+      if (!replace && await store.hasSession(id)) throw new Error('Dieses Spiel ist noch nicht zu Ende.');
       await begin(id, GameSession.start(await store.load(id), names));
       await store.cleanMedia(id).catch(() => {});
     },
@@ -101,6 +103,10 @@ export function connect({ electron, store, tv, hostWindow }) {
       await begin(id, session);
     },
     'play.dispatch': (action) => change((session) => session.dispatch(action)),
+    async 'play.save'() {
+      if (play) await saveSession();
+      if (play?.saveFailed) throw new Error('Der Spielstand lässt sich gerade nicht speichern.');
+    },
     'play.undo': () => change((session) => session.undo()),
     async 'play.leave'() {
       if (!play) return;

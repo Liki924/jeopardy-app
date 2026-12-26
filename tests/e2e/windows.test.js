@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { fixture, seedGame, tempDir, until, withApp } from './helpers.js';
+import { TV, fixture, seedGame, tempDir, until, withApp } from './helpers.js';
 
 const start = (host, id) => host.evaluate((gameId) => window.api.play.start(gameId, ['Anna', 'Ben']), id);
 const dispatch = (host, action) => host.evaluate((a) => window.api.play.dispatch(a), action);
@@ -22,9 +22,7 @@ test('das Spiel öffnet das Brett auf dem zweiten Bildschirm und überlebt ein g
   await watch(host);
   assert.deepEqual(await start(host, id), { ok: true });
   await tv();
-  const bounds = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()
-    .find((w) => w.webContents.getURL().includes('tv.html')).getBounds());
-  assert.equal(bounds.x, 1920);
+  await until(async () => (await seen(host)).displays?.boardOn === 2);
   await until(async () => (await seen(host)).displays?.tvOpen);
 
   await unplugTv();
@@ -152,4 +150,42 @@ test('die App stellt keine Verbindungen her', async (t) => {
   const result = await app.evaluate(({ net }, port) => net.fetch(`http://127.0.0.1:${port}/`).then(() => 'verbunden', () => 'getrennt'), server.address().port);
   assert.equal(result, 'getrennt');
   assert.equal(requests, 0);
+});
+
+test('bleibt nur der Fernseher an, verdeckt das Brett die Steuerung nicht', async (t) => {
+  const dataDir = await tempDir(t);
+  const { id } = await seedGame(dataDir);
+  const { host, tv, hasTv, setDisplays } = await withApp(t, { dataDir });
+  await start(host, id);
+  await tv();
+  await setDisplays([TV]);
+  await until(() => !hasTv(), 'Das Brett verdeckt die Steuerung');
+});
+
+test('das Brett weicht aus, wenn die Steuerung auf seinen Bildschirm kommt', async (t) => {
+  const dataDir = await tempDir(t);
+  const { id } = await seedGame(dataDir);
+  const { host, tv, moveHostTo } = await withApp(t, { dataDir });
+  await watch(host);
+  await moveHostTo(2);
+  await start(host, id);
+  await tv();
+  await until(async () => (await seen(host)).displays.boardOn === 1);
+  await moveHostTo(1);
+  await until(async () => (await seen(host)).displays.boardOn === 2, 'Das Brett blieb auf dem Laptop');
+});
+
+test('ein unterbrochenes Spiel wird nie stillschweigend ersetzt', async (t) => {
+  const dataDir = await tempDir(t);
+  const { id } = await seedGame(dataDir);
+  const { host } = await withApp(t, { dataDir });
+  await start(host, id);
+  await dispatch(host, { type: 'SET_SCORE', player: 0, score: 4711 });
+  await host.evaluate(() => window.api.play.leave());
+  assert.equal((await start(host, id)).ok, false);
+  await watch(host);
+  await host.evaluate((g) => window.api.play.resume(g), id);
+  assert.equal((await seen(host)).play.view.players[0].score, 4711);
+  await host.evaluate(() => window.api.play.leave());
+  assert.equal((await host.evaluate((g) => window.api.play.start(g, ['Anna', 'Ben'], true), id)).ok, true);
 });

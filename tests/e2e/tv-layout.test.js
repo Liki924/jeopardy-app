@@ -93,3 +93,18 @@ test('auf dem Fernseher wird in keiner Phase etwas abgeschnitten', { timeout: 10
   await go({ type: 'FINALE_JUDGE', amount: 0, correct: true });
   await check('ranking');
 });
+
+test('schon die erste lange Aufgabe passt, bevor alle Schriften geladen sind', async (t) => {
+  const dataDir = await tempDir(t);
+  const { id } = await seedGame(dataDir, { rounds: 1 }, (game) => {
+    clueAt(game, at(0, 0, 0)).text = LONG_TEXT;
+  });
+  const { host, tv } = await withApp(t, { dataDir });
+  await host.evaluate((g) => window.api.play.start(g, ['Anna', 'Ben']), id);
+  const screen = await tv();
+  await screen.locator('.phase-board').waitFor();
+  await host.evaluate(() => window.api.play.dispatch({ type: 'OPEN', cat: 0, row: 0 }));
+  await screen.locator('.phase-clue').waitFor();
+  await screen.waitForTimeout(700);
+  assert.deepEqual(await screen.evaluate(problems), []);
+});

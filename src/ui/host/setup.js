@@ -1,5 +1,5 @@
 import { isPlayable, missing } from '../../shared/game.js';
-import { attempt, button, h, showNotice } from '../lib/dom.js';
+import { attempt, button, confirmDialog, h, once, showNotice } from '../lib/dom.js';
 
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 6;
@@ -10,6 +10,7 @@ export async function showSetup(root, nav, gameId) {
     root.append(h('main', { class: 'home' }, button('Alle Spiele', nav.home)));
     return;
   }
+  const interrupted = (await attempt(window.api.games.list) ?? []).some((g) => g.id === gameId && g.hasSession);
   const playable = isPlayable(game);
   const gaps = missing(game);
   const names = Array(MIN_PLAYERS).fill('');
@@ -36,12 +37,13 @@ export async function showSetup(root, nav, gameId) {
     add.disabled = names.length === MAX_PLAYERS;
   }
 
-  async function start(event) {
-    event.preventDefault();
-    const { ok, message } = await window.api.play.start(gameId, names);
+  const start = once(async () => {
+    if (interrupted && !await confirmDialog('Von vorn anfangen?',
+      'Der unterbrochene Spielstand wird ersetzt. Deine Fragen bleiben.', 'Von vorn anfangen')) return;
+    const { ok, message } = await window.api.play.start(gameId, names, interrupted);
     if (ok) await nav.play();
     else showNotice(message);
-  }
+  });
 
   const gapList = gaps.length ? h('section', { class: 'gaps' },
     h('h2', {}, `Das fehlt noch (${gaps.length})`),
@@ -53,7 +55,10 @@ export async function showSetup(root, nav, gameId) {
 
   root.append(h('main', { class: 'setup' },
     h('header', {}, button('Alle Spiele', nav.home), h('h1', {}, game.title || 'Ohne Namen')),
-    h('form', { onsubmit: start },
+    h('form', { onsubmit: (event) => { event.preventDefault(); start(); } },
+      interrupted ? h('div', { class: 'interrupted' },
+        h('p', {}, 'Dieses Spiel ist noch nicht zu Ende.'),
+        button('Weiterspielen', () => nav.resume(gameId), { class: 'primary' })) : null,
       h('h2', {}, 'Wer spielt mit?'),
       players,
       add,

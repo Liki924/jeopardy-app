@@ -29,11 +29,10 @@ function channel(name) {
 
 let beforeClose = null;
 ipcRenderer.on('before-close', async () => {
-  try {
-    await beforeClose?.();
-  } finally {
-    ipcRenderer.send('ready-to-close');
-  }
+  // Die Oberfläche lebt und fragt vielleicht noch nach. Bis zur Antwort wartet das Programm.
+  ipcRenderer.send('close-pending');
+  const mayClose = await Promise.resolve(beforeClose?.()).then((answer) => answer !== false, () => true);
+  ipcRenderer.send('close-answer', mayClose);
 });
 
 contextBridge.exposeInMainWorld('api', {
@@ -50,9 +49,10 @@ contextBridge.exposeInMainWorld('api', {
   },
   media: { pick: (id, kind) => value('media.pick', id, kind) },
   play: {
-    start: (id, names) => report('play.start', id, names),
+    start: (id, names, replace) => report('play.start', id, names, replace),
     resume: (id) => report('play.resume', id),
     dispatch: (action) => report('play.dispatch', action),
+    save: () => report('play.save'),
     undo: () => report('play.undo'),
     leave: () => report('play.leave'),
   },

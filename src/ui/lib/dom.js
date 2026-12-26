@@ -15,8 +15,22 @@ export function h(tag, props = {}, ...children) {
   return element;
 }
 
+/** Läuft die Aktion noch, zählt ein weiterer Klick nicht. */
+export function once(work) {
+  let running = false;
+  return async (event) => {
+    if (running) return;
+    running = true;
+    try {
+      await work(event);
+    } finally {
+      running = false;
+    }
+  };
+}
+
 export const button = (label, onclick, props = {}) =>
-  h('button', { type: 'button', ...props, onclick, class: props.class ?? 'quiet' }, label);
+  h('button', { type: 'button', ...props, onclick: once(onclick), class: props.class ?? 'quiet' }, label);
 
 /** Zeigt einen Dialog und liefert den Wert der gewählten Schaltfläche, beim Abbrechen null. */
 export function dialog({ title, body, actions, wide = false }) {
@@ -45,6 +59,8 @@ export const confirmDialog = async (title, text, okLabel) => (await dialog({
   body: h('p', {}, text),
   actions: [{ label: okLabel, value: true, kind: 'danger' }, { label: 'Abbrechen', value: null }],
 })) === true;
+
+export const confirmLoss = (text) => confirmDialog('Trotzdem verlassen?', text, 'Ohne Speichern verlassen');
 
 let notice = null;
 

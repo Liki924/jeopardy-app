@@ -1,4 +1,4 @@
-import { button, clearNotice, confirmDialog, dialog, formatPoints, h, showNotice } from '../lib/dom.js';
+import { button, clearNotice, confirmDialog, confirmLoss, dialog, formatPoints, h, showNotice } from '../lib/dom.js';
 import { soundButton } from '../lib/sound.js';
 import { renderTv } from '../tv/render.js';
 
@@ -17,7 +17,7 @@ export function showPlay(root, nav) {
   let view = null;
   let canUndo = false;
   let saveFailed = false;
-  let displays = { count: 2, tvOpen: true, asWindow: false, choices: [] };
+  let displays = { count: 2, tvOpen: true, asWindow: false, boardOn: null, hostOnTv: false, choices: [] };
   let key = null;
   let selected = null;
   let revealed = false;
@@ -39,31 +39,32 @@ export function showPlay(root, nav) {
   const dispatch = (type, values) => send(play.dispatch({ type, ...values }));
 
   // Der zweite Klick eines Doppelklicks träfe sonst die Schaltfläche, die gerade erst erschienen ist.
-  const action = (label, onclick, props) => button(label, (event) => { if (event.detail < 2) onclick(); }, props);
+  const action = (label, onclick, props) => button(label, (event) => (event.detail < 2 ? onclick() : undefined), props);
   const primary = { class: 'primary-on-card' };
 
-  const masked = () => displays.count === 1 && !revealed;
+  // Auf diesen Bildschirmen könnten die Spieler die Lösung mitlesen.
+  const exposed = () => displays.count === 1 || displays.hostOnTv;
+  const masked = () => exposed() && !revealed;
   const reveal = () => { revealed = true; draw(); };
-
-  async function leave() {
-    await play.leave();
-    await nav.home();
-  }
 
   // Kopf, Hinweise und Punktestände
 
   function drawHeader() {
     header.replaceChildren(
       h('h1', {}, view.title || 'Ohne Namen'),
-      action('Rückgängig', () => send(play.undo()), { disabled: !canUndo }),
-      view.phase === 'ranking' ? '' : button('Zur Startseite', leave));
+      displays.boardOn !== null && displays.choices.length > 1 ? button('Anderer Bildschirm', () => send(tv.close())) : '',
+      // Ohne den Schutz vor Mehrfachklicks: Wer dreimal klickt, will drei Schritte zurück.
+      h('button', { type: 'button', class: 'quiet', disabled: !canUndo, onclick: () => send(play.undo()) }, 'Rückgängig'),
+      view.phase === 'ranking' ? '' : action('Zur Startseite', nav.home));
   }
 
   function drawHints() {
     const rows = [];
     const { count, tvOpen, asWindow, choices } = displays;
     const needsBoard = !tvOpen || (asWindow && choices.length > 0);
-    if (count === 1) {
+    if (displays.hostOnTv) {
+      rows.push(h('p', {}, 'Dieses Fenster liegt gerade auf dem Fernseher. Zieh es mit der Maus auf den Laptop, damit nur du die Lösungen siehst.'));
+    } else if (count === 1) {
       rows.push(h('p', {}, 'Es ist nur ein Bildschirm da. Schließe den Fernseher per HDMI an, drücke Windows-Taste + P und wähle „Erweitern“.'),
         tvOpen ? null : button('Brett als Fenster öffnen', () => send(tv.openAsWindow())));
     } else if (needsBoard && choices.length === 1) {
@@ -135,7 +136,7 @@ export function showPlay(root, nav) {
   const answerBlock = () => h('div', { class: 'answer' },
     h('small', {}, 'Lösung'),
     masked() && view.phase !== 'solution'
-      ? button('Lösung zeigen', reveal)
+      ? action('Lösung zeigen', reveal)
       : h('p', {}, view.answer));
 
   const soundRow = (sound, restartLabel) => (sound ? h('div', { class: 'media' }, sound.element,
@@ -170,8 +171,8 @@ export function showPlay(root, nav) {
       return [
         h('h2', {}, `${chooser.name} wählt`),
         h('p', {}, 'Klick das genannte Feld auf dem Brett an.'),
-        displays.count === 1 && view.wagers.length && masked() ? button('Einsatz-Felder zeigen', reveal) : null,
-        h('div', { class: 'actions' }, button('Runde beenden', endRound)),
+        view.wagers.length && masked() ? action('Einsatz-Felder zeigen', reveal) : null,
+        h('div', { class: 'actions' }, action('Runde beenden', endRound)),
       ];
     },
 
@@ -256,7 +257,7 @@ export function showPlay(root, nav) {
       h('h2', {}, view.ranking.filter((r) => r.place === 1).length > 1 ? 'Gleichstand an der Spitze' : `${view.ranking[0].name} gewinnt`),
       h('ol', { class: 'host-ranking' }, view.ranking.map(({ name, score, place }) =>
         h('li', {}, `${place}. ${name}: ${formatPoints(score)}`))),
-      h('div', { class: 'actions' }, button('Spiel beenden', leave, primary)),
+      h('div', { class: 'actions' }, action('Spiel beenden', nav.home, primary)),
     ],
   };
 
@@ -301,7 +302,7 @@ export function showPlay(root, nav) {
   });
 
   window.api.onDisplays((update) => {
-    if (update.count !== displays.count) revealed = false;
+    if (update.count !== displays.count || update.hostOnTv !== displays.hostOnTv) revealed = false;
     displays = update;
     draw();
   });
@@ -322,12 +323,17 @@ export function showPlay(root, nav) {
   document.addEventListener('keydown', onKey);
 
   return {
-    leave() {
+    async mayLeave() {
+      if (!saveFailed || (await play.save()).ok) return true;
+      return confirmLoss('Der Spielstand lässt sich nicht speichern. Alles seit dem letzten Speichern geht verloren.');
+    },
+    async leave() {
       document.removeEventListener('keydown', onKey);
       window.api.onPlay(null);
       window.api.onDisplays(null);
       audio?.stop();
       music?.stop();
+      await play.leave();
     },
   };
 }

@@ -1,7 +1,7 @@
 import {
   MAX_CATEGORIES, MIN_CATEGORIES, VALUES, categoryName, clueAt, isFilled, progress, toggleWager,
 } from '../../shared/game.js';
-import { attempt, button, clearNotice, dialog, h, showNotice } from '../lib/dom.js';
+import { attempt, button, clearNotice, confirmLoss, dialog, h, showNotice } from '../lib/dom.js';
 import { canPlayAudio, canShowImage, soundButton } from '../lib/sound.js';
 import { renderTv } from '../tv/render.js';
 
@@ -36,18 +36,21 @@ export async function showEditor(root, nav, gameId) {
   const unsaved = h('p', { class: 'unsaved', role: 'alert', hidden: true },
     'Deine letzten Änderungen sind noch nicht gespeichert. Prüfe, ob auf dem Laptop Speicherplatz frei ist.');
   let timer = null;
-  let saving = Promise.resolve();
+  let saving = Promise.resolve(true);
 
   async function save() {
     try {
       await window.api.games.save(game);
       unsaved.hidden = true;
+      return true;
     } catch {
       unsaved.hidden = false;
       timer ??= setTimeout(flush, SAVE_DELAY * 10);
+      return false;
     }
   }
 
+  /** Speichert Ausstehendes sofort. Liefert false, wenn das nicht ging. */
   function flush() {
     if (timer !== null) {
       clearTimeout(timer);
@@ -317,10 +320,9 @@ export async function showEditor(root, nav, gameId) {
   draw();
 
   return {
-    flush,
+    mayLeave: async () => await flush() || confirmLoss('Deine letzten Änderungen lassen sich nicht speichern und gehen verloren.'),
     async leave() {
       sounds.forEach((sound) => sound.stop());
-      await flush();
       clearTimeout(timer);
       await window.api.games.clean(gameId).catch(() => {});
     },

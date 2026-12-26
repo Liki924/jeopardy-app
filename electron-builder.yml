@@ -15,3 +15,6 @@ win:
       arch: x64
 portable:
   artifactName: Jeopardy.exe
+  # Jeder Start bekommt einen eigenen Ordner. Sonst löscht ein zweiter Doppelklick dem ersten die Dateien.
+  unpackDirName: true
+  splashImage: build/splash.bmp

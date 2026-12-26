@@ -54,6 +54,12 @@ const podium = ({ name, score, chooser }) => h('li', { class: chooser ? 'chooser
   fitted(name, 'tv-name', 0.036),
   h('strong', { class: score < 0 ? 'negative' : null }, formatPoints(score)));
 
+const FONTS = ['400 20px Anton', "400 20px 'Young Serif'", '600 20px Archivo'];
+
+/** Erst mit den richtigen Schriften stimmt die berechnete Größe. */
+export const fontsReady = Promise.all(FONTS.map((font) => document.fonts.load(font, 'aß'))).catch(() => {});
+document.fonts.addEventListener('loadingdone', () => document.querySelectorAll('.tv-screen').forEach(fitAll));
+
 const refitters = new WeakMap();
 
 function keepFitted(root) {
@@ -61,7 +67,6 @@ function keepFitted(root) {
   const observer = new ResizeObserver(() => fitAll(root));
   observer.observe(root);
   refitters.set(root, observer);
-  document.fonts.ready.then(() => fitAll(root));
 }
 
 // Wie in der Sendung springt das gewählte Feld aus dem Brett heraus und füllt den Bildschirm.

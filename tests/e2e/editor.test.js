@@ -192,3 +192,42 @@ test('schlägt das Speichern fehl, bleibt ein Hinweis stehen', async (t) => {
   await host.getByLabel('Aufgabe').fill('neuer');
   await host.getByText('Deine letzten Änderungen sind noch nicht gespeichert.').waitFor({ state: 'hidden' });
 });
+
+test('ungespeicherte Änderungen gehen nur nach Rückfrage verloren', async (t) => {
+  const dataDir = await tempDir(t);
+  const { id, store } = await seedGame(dataDir);
+  const { app, host } = await withApp(t, { dataDir });
+  await button(host, 'Bearbeiten').click();
+  const blocker = path.join(dataDir, 'spiele', id, 'spiel.json.tmp');
+  await fs.mkdir(blocker);
+  await host.getByLabel('Aufgabe').fill('wichtig');
+  await button(host, 'Alle Spiele').click();
+  await button(host.getByRole('dialog'), 'Abbrechen').click();
+  assert.equal(await host.getByLabel('Aufgabe').inputValue(), 'wichtig');
+
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  await button(host.getByRole('dialog'), 'Abbrechen').click();
+  await host.waitForTimeout(2300);
+  assert.equal(await host.getByLabel('Aufgabe').inputValue(), 'wichtig');
+
+  await fs.rmdir(blocker);
+  const closed = new Promise((resolve) => { app.on('close', resolve); });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  await closed;
+  assert.equal((await store.load(id)).rounds[0].categories[0].clues[0].text, 'wichtig');
+});
+
+test('ein Doppelklick legt nur ein Spiel an, auch wenn der Laptop langsam ist', async (t) => {
+  const dataDir = await tempDir(t);
+  const { app, host } = await withApp(t, { dataDir });
+  await app.evaluate(({ ipcMain }) => {
+    const handler = ipcMain._invokeHandlers.get('call');
+    ipcMain.removeHandler('call');
+    ipcMain.handle('call', async (...args) => { await new Promise((r) => setTimeout(r, 150)); return handler(...args); });
+  });
+  await button(host, 'Neues Spiel anlegen').dblclick({ delay: 40 });
+  await host.getByLabel('Name des Spiels').first().waitFor();
+  await host.waitForTimeout(600);
+  assert.equal(await host.getByLabel('Name des Spiels').count(), 1);
+  assert.equal((await fs.readdir(path.join(dataDir, 'spiele'))).length, 1);
+});

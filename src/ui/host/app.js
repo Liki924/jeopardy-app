@@ -1,4 +1,4 @@
-import { clearNotice, showNotice } from '../lib/dom.js';
+import { clearNotice, once, showNotice } from '../lib/dom.js';
 import { showEditor } from './editor.js';
 import { showHome } from './home.js';
 import { showPlay } from './play.js';
@@ -8,22 +8,25 @@ const root = document.createElement('div');
 root.id = 'app';
 document.body.append(root);
 
-// Eine Ansicht darf leave() mitgeben. Das läuft, bevor die nächste erscheint.
+// Eine Ansicht darf mitgeben: mayLeave() kann das Verlassen verhindern, leave() räumt danach auf.
 let current = null;
 
-async function show(view, ...args) {
+const mayLeave = async () => await current?.mayLeave?.() ?? true;
+
+const show = once(async (open) => {
+  if (!await mayLeave()) return;
   await current?.leave?.();
   current = null;
   clearNotice();
   root.replaceChildren();
-  current = await view(root, nav, ...args) ?? null;
-}
+  current = await open() ?? null;
+});
 
 const nav = {
-  home: () => show(showHome),
-  editor: (id) => show(showEditor, id),
-  setup: (id) => show(showSetup, id),
-  play: () => show(showPlay),
+  home: () => show(() => showHome(root, nav)),
+  editor: (id) => show(() => showEditor(root, nav, id)),
+  setup: (id) => show(() => showSetup(root, nav, id)),
+  play: () => show(() => showPlay(root, nav)),
   async resume(id) {
     const { ok, message } = await window.api.play.resume(id);
     if (ok) await nav.play();
@@ -31,7 +34,7 @@ const nav = {
   },
 };
 
-window.api.onBeforeClose(() => current?.flush?.());
+window.api.onBeforeClose(mayLeave);
 
 await nav.home();
 document.body.dataset.ready = '';

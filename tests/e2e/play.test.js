@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { VALUES, clueAt, visibleRefs } from '../../src/shared/game.js';
-import { at, fixture, seedGame, tempDir, until, withApp } from './helpers.js';
+import { LAPTOP, TV, at, fixture, seedGame, tempDir, until, withApp } from './helpers.js';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const click = (page, name) => button(page, name).click();
@@ -192,6 +194,9 @@ test('bei drei Bildschirmen wählt der Host', async (t) => {
   await click(host, 'Spiel starten');
   await host.getByRole('button', { name: 'Brett zeigen auf: Beamer' }).click();
   await tv();
+  await click(host, 'Anderer Bildschirm');
+  await host.getByRole('button', { name: 'Brett zeigen auf: Fernseher' }).click();
+  await tv();
 });
 
 test('Rückgängig, Punkte ändern, anderer wählt, Runde beenden', async (t) => {
@@ -267,12 +272,79 @@ test('mitten im Feld schließen und weiterspielen', async (t) => {
   assert.deepEqual(await scoreList(again.host), ['0', '−300', '0']);
   await click(again.host, 'Zur Startseite');
   await until(() => !again.hasTv());
-  await click(again.host, 'Neu starten');
-  await click(again.host.getByRole('dialog'), 'Abbrechen');
-  await button(again.host, 'Weiterspielen').waitFor();
-  await click(again.host, 'Neu starten');
-  await click(again.host.getByRole('dialog'), 'Neu starten');
-  await again.host.getByLabel('Spieler 1', { exact: true }).waitFor();
+});
+
+test('auch über den Editor ersetzt nur eine Rückfrage das unterbrochene Spiel', async (t) => {
+  const { host } = await begin(t);
+  await dispatch(host, { type: 'SET_SCORE', player: 0, score: 4711 });
+  await click(host, 'Zur Startseite');
+  await click(host, 'Bearbeiten');
+  await click(host, 'Spielen');
+  await host.getByText('Dieses Spiel ist noch nicht zu Ende.').waitFor();
+  await fillNames(host, ['Xaver', 'Yvonne']);
+  await click(host, 'Spiel starten');
+  await click(host.getByRole('dialog'), 'Abbrechen');
+  await click(host, 'Weiterspielen');
+  await until(async () => (await scoreList(host))[0] === '4.711');
+  await click(host, 'Zur Startseite');
+  await click(host, 'Neu starten');
+  await fillNames(host, ['Xaver', 'Yvonne']);
+  await click(host, 'Spiel starten');
+  await click(host.getByRole('dialog'), 'Von vorn anfangen');
+  await until(async () => (await scoreList(host)).join() === '0,0');
+});
+
+test('ein Doppelklick auf Rangliste zeigen beendet das Spiel nicht', async (t) => {
+  const { host } = await begin(t, { rounds: 1, finale: false });
+  await dispatch(host, { type: 'END_ROUND' });
+  await button(host, 'Rangliste zeigen').dblclick({ delay: 60 });
+  await button(host, 'Spiel beenden').waitFor();
+  await host.waitForTimeout(300);
+  assert.equal(await button(host, 'Spiel beenden').isVisible(), true);
+});
+
+test('ein Doppelklick auf Weiter öffnet keinen Dialog', async (t) => {
+  const { host } = await begin(t);
+  await click(host, 'Kategorie 00 100');
+  await click(host, 'Keiner wusste es');
+  await button(host, 'Weiter').dblclick({ delay: 60 });
+  await button(host, 'Runde beenden').waitFor();
+  await host.waitForTimeout(200);
+  assert.equal(await host.getByRole('dialog').count(), 0);
+});
+
+test('schnelles Klicken auf Rückgängig nimmt jeden Schritt zurück', async (t) => {
+  const { host } = await begin(t);
+  for (const score of [100, 200, 300]) await dispatch(host, { type: 'SET_SCORE', player: 0, score });
+  await button(host, 'Rückgängig').click({ clickCount: 3, delay: 40 });
+  await until(async () => (await scoreList(host))[0] === '0');
+});
+
+test('ein ungespeicherter Spielstand geht nicht unbemerkt verloren', async (t) => {
+  const { host, dataDir, id } = await begin(t);
+  const blocker = path.join(dataDir, 'spiele', id, 'sitzung.json.tmp');
+  await fs.mkdir(blocker);
+  await dispatch(host, { type: 'SET_SCORE', player: 0, score: 999 });
+  await host.getByText('Der Spielstand lässt sich gerade nicht speichern.').waitFor();
+  await click(host, 'Zur Startseite');
+  await click(host.getByRole('dialog'), 'Abbrechen');
+  assert.equal((await scoreList(host))[0], '999');
+  await fs.rmdir(blocker);
+  await click(host, 'Zur Startseite');
+  await click(host, 'Weiterspielen');
+  await until(async () => (await scoreList(host))[0] === '999');
+});
+
+test('liegt die Steuerung auf dem Fernseher, sind Lösungen verdeckt', async (t) => {
+  const { host, moveHostTo, setDisplays } = await begin(t);
+  await setDisplays([{ ...LAPTOP, internal: true }, TV]);
+  await click(host, 'Kategorie 00 100');
+  await host.getByText('GEHEIM-0-0-0').waitFor();
+  await moveHostTo(2);
+  await host.getByText('Dieses Fenster liegt gerade auf dem Fernseher.').waitFor();
+  assert.doesNotMatch(await host.evaluate(() => document.body.innerText), /GEHEIM/);
+  await moveHostTo(1);
+  await host.getByText('GEHEIM-0-0-0').waitFor();
 });
 
 test('ein Ton startet erst auf Klick und stoppt beim Verlassen des Feldes', async (t) => {

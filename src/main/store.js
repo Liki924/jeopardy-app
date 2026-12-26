@@ -96,8 +96,7 @@ export class GameStore {
   async #describe(id) {
     try {
       const game = await this.load(id);
-      const hasSession = await fs.access(this.#path(id, SESSION_FILE)).then(() => true, () => false);
-      return { id, title: game.title, ...progress(game), hasSession, updatedAt: game.updatedAt, broken: false };
+      return { id, title: game.title, ...progress(game), hasSession: await this.hasSession(id), updatedAt: game.updatedAt, broken: false };
     } catch {
       return { id, title: 'Beschädigtes Spiel', filled: 0, total: 0, hasSession: false, updatedAt: 0, broken: true };
     }
@@ -163,6 +162,10 @@ export class GameStore {
       await Promise.all(files.filter((name) => !needed.has(name))
         .map((name) => fs.rm(path.join(folder, name), { force: true })));
     });
+  }
+
+  hasSession(id) {
+    return fs.access(this.#path(id, SESSION_FILE)).then(() => true, () => false);
   }
 
   async saveSession(id, session) {
