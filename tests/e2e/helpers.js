@@ -76,10 +76,21 @@ export async function launchApp({ dataDir, tv = true } = {}) {
   };
 }
 
+const cleanups = new WeakMap();
+
+/** Räumt nach dem Test in umgekehrter Reihenfolge auf: erst das Programm schließen, dann seinen Ordner löschen. */
+function cleanUp(t, work) {
+  if (!cleanups.has(t)) {
+    cleanups.set(t, []);
+    t.after(async () => { for (const next of cleanups.get(t).reverse()) await next(); });
+  }
+  cleanups.get(t).push(work);
+}
+
 /** Startet das Programm für einen Test und räumt danach auf. */
 export async function withApp(t, options) {
   const running = await launchApp(options);
-  t.after(async () => {
+  cleanUp(t, async () => {
     await running.close().catch(() => {});
     if (!options?.dataDir) await fs.rm(running.dataDir, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
   });
@@ -88,7 +99,7 @@ export async function withApp(t, options) {
 
 export async function tempDir(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'jeopardy-e2e-'));
-  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => {}));
+  cleanUp(t, () => fs.rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => {}));
   return dir;
 }
 
