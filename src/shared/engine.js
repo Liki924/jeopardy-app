@@ -1,4 +1,4 @@
-import { VALUES, WAGERS_PER_ROUND, MAX_CATEGORIES, ROWS, clueAt, isFilled, visibleRefs } from './game.js';
+import { VALUES, WAGERS_PER_ROUND, MAX_CATEGORIES, ROWS, clueAt, finaleReady, isFilled, visibleRefs } from './game.js';
 
 export class RuleError extends Error {
   constructor(message) {
@@ -69,8 +69,13 @@ export function createState(game, names, rng = Math.random) {
   return state;
 }
 
+const finalePlayer = (state) => state.finale.order[state.finale.results.length];
+
 export function stakeLimits(state) {
-  inPhase(state, 'wagerIntro');
+  inPhase(state, 'wagerIntro', 'finaleReveal');
+  if (state.phase === 'finaleReveal') {
+    return { min: 0, max: Math.max(0, state.players[finalePlayer(state)].score) };
+  }
   const highest = Math.max(...VALUES[state.round]);
   return { min: 0, max: Math.max(highest, state.players[state.current.player].score) };
 }
@@ -91,6 +96,19 @@ const checkPlayer = (state, player) => demand(state.players[player] !== undefine
 function trailingPlayer(state) {
   const lowest = Math.min(...state.players.map((p) => p.score));
   return state.tieOrder.find((i) => state.players[i].score === lowest);
+}
+
+const finaleOrder = (state) => [...state.players.keys()]
+  .filter((i) => state.players[i].score > 0)
+  .sort((a, b) => state.players[a].score - state.players[b].score);
+
+export function ranking(state) {
+  const sorted = [...state.players].sort((a, b) => b.score - a.score);
+  return sorted.map(({ name, score }) => ({
+    name,
+    score,
+    place: sorted.findIndex((p) => p.score === score) + 1,
+  }));
 }
 
 // Jede Regel bekommt eine eigene Kopie des Zustands und darf sie verändern.
@@ -142,21 +160,44 @@ const rules = {
     state.phase = 'roundEnd';
   },
 
-  NEXT_ROUND(state) {
+  NEXT_ROUND(state, _action, game) {
     inPhase(state, 'roundEnd');
     if (state.round === 0 && hasOpenCells(state, 1)) {
       state.round = 1;
       state.chooser = trailingPlayer(state);
       state.phase = 'board';
+    } else if (finaleReady(game) && finaleOrder(state).length) {
+      state.finale = { order: finaleOrder(state), results: [] };
+      state.phase = 'finaleCategory';
     } else {
       state.phase = 'ranking';
     }
+  },
+
+  SHOW_FINALE_CLUE(state) {
+    inPhase(state, 'finaleCategory');
+    state.phase = state.finale.order.length ? 'finaleClue' : 'ranking';
+  },
+
+  START_REVEAL(state) {
+    inPhase(state, 'finaleClue');
+    state.phase = 'finaleReveal';
+  },
+
+  FINALE_JUDGE(state, { amount, correct }) {
+    inPhase(state, 'finaleReveal');
+    checkStake(amount, stakeLimits(state));
+    const player = finalePlayer(state);
+    state.players[player].score += correct ? amount : -amount;
+    state.finale.results.push({ player, amount, correct: Boolean(correct) });
+    if (state.finale.results.length === state.finale.order.length) state.phase = 'ranking';
   },
 
   SET_SCORE(state, { player, score }) {
     checkPlayer(state, player);
     demand(Number.isSafeInteger(score), 'Der Punktestand muss eine ganze Zahl sein.');
     state.players[player].score = score;
+    if (state.phase === 'finaleCategory') state.finale.order = finaleOrder(state);
   },
 
   SET_CHOOSER(state, { player }) {
