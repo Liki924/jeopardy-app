@@ -1,0 +1,17 @@
+appId: de.liki924.jeopardy
+productName: Jeopardy
+directories:
+  output: dist
+files:
+  - src/**
+  - package.json
+electronLanguages:
+  - de
+  - en-US
+win:
+  icon: build/icon.png
+  target:
+    - target: portable
+      arch: x64
+portable:
+  artifactName: Jeopardy.exe

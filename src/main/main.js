@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as electron from 'electron';
@@ -55,6 +56,18 @@ function finishBeforeClose(hostWindow, connection) {
   });
 }
 
+/** Für den Bau auf GitHub: Meldet in einer Datei, dass die Oberfläche geladen ist, und beendet sich. */
+function reportWhenLoaded(hostWindow, file) {
+  hostWindow.webContents.once('did-finish-load', async () => {
+    await hostWindow.webContents.executeJavaScript(`new Promise((resolve) => {
+      const check = () => ('ready' in document.body.dataset ? resolve() : setTimeout(check, 50));
+      check();
+    })`);
+    fs.writeFileSync(file, 'ok');
+    app.exit(0);
+  });
+}
+
 function launch() {
   Menu.setApplicationMenu(null);
   const store = new GameStore(path.join(app.getPath('userData'), 'spiele'));
@@ -76,6 +89,7 @@ function launch() {
     if (hostWindow.isMinimized()) hostWindow.restore();
     hostWindow.focus();
   });
+  if (process.env.JEOPARDY_SMOKE) reportWhenLoaded(hostWindow, process.env.JEOPARDY_SMOKE);
   hostWindow.loadURL('app://src/ui/host.html');
 }
 
